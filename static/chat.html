@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interview Session</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="brand">Interview Portal</div>
+    <div class="nav-links">
+      <a href="/">⬅ Back to Dashboard</a>
+    </div>
+  </nav>
+
+  <div class="container" style="max-width: 800px;">
+    <div class="header">
+      <h1 id="welcome-title">Interview Started</h1>
+      <p>Your responses are being evaluated by our Autonomous Agent.</p>
+    </div>
+
+    <div class="glass-panel chat-container">
+      <div class="chat-box" id="chatBox">
+        <!-- Chat MSGs -->
+      </div>
+      
+      <div class="chat-input-area">
+        <input type="text" id="msgInput" placeholder="Type your response..." onkeypress="handleEnter(event)">
+        <button class="btn" id="sendBtn" onclick="sendMessage()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const candidateId = urlParams.get('cid') || 'c_demo';
+    const candidateName = urlParams.get('name') || 'Applicant';
+    
+    document.getElementById('welcome-title').innerText = `Interviewing: ${candidateName}`;
+    const box = document.getElementById('chatBox');
+    
+    function appendMsg(text, sender, integrityData = null) {
+      const el = document.createElement('div');
+      el.className = `msg msg-${sender}`;
+      el.innerText = text;
+      
+      if(integrityData && integrityData.is_flagged) {
+        const flag = document.createElement('div');
+        flag.className = 'integrity-alert';
+        flag.innerHTML = `⚠️ <span>AI Probability: ${Math.round(integrityData.ai_probability_score*100)}% - ${integrityData.reason}</span>`;
+        el.appendChild(flag);
+        el.style.borderColor = 'var(--danger)';
+      }
+      
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function initSession() {
+      try {
+        const res = await fetch('/api/interview/start', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ candidate_id: candidateId, candidate_name: candidateName })
+        });
+        const data = await res.json();
+        appendMsg(data.question, 'agent');
+      } catch(e) {
+        console.error(e);
+        appendMsg("Failed to connect to agent.", 'agent');
+      }
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if(!text) return;
+      
+      input.value = '';
+      input.disabled = true;
+      document.getElementById('sendBtn').disabled = true;
+      
+      appendMsg(text, 'user');
+      
+      try {
+        const res = await fetch('/api/interview/message', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ candidate_id: candidateId, message: text })
+        });
+        const data = await res.json();
+        
+        if(data.status === 'completed') {
+           appendMsg(data.message, 'agent');
+        } else {
+           // We show the integrity flag on the USER's message retrospectively for the demo visually
+           if(data.integrity_flag && data.integrity_flag.is_flagged) {
+             const userMsgs = document.querySelectorAll('.msg-user');
+             const lastMsg = userMsgs[userMsgs.length-1];
+             const flag = document.createElement('div');
+             flag.className = 'integrity-alert';
+             flag.innerHTML = `⚠️ <span>Integrity Warning: ${data.integrity_flag.reason} (${Math.round(data.integrity_flag.ai_probability_score*100)}%)</span>`;
+             lastMsg.appendChild(flag);
+             lastMsg.style.borderColor = 'var(--danger)';
+           }
+           appendMsg(data.reply, 'agent');
+        }
+      } catch(e) {
+        console.error(e);
+        appendMsg("Error sending message.", 'agent');
+      }
+      
+      input.disabled = false;
+      document.getElementById('sendBtn').disabled = false;
+      input.focus();
+    }
+    
+    function handleEnter(e) {
+      if(e.key === 'Enter') sendMessage();
+    }
+
+    initSession();
+  </script>
+</body>
+</html>

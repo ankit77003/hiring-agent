@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autonomous Hiring Agent - Recruiter Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="brand">HiringBot_</div>
+    <div class="nav-links">
+      <a href="/">Dashboard</a>
+      <a href="/chat">Preview Candidate UI</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="header">
+      <h1>Candidate Rankings</h1>
+      <p>AI Evaluated Applicants for Role: <strong>j_123</strong></p>
+    </div>
+
+    <div class="candidate-list" id="list">
+      <!-- Injected via JS -->
+      <div style="text-align:center;width:100%;grid-column:1/-1;color:#94a3b8;">
+        <h2>Loading Candidates via Internshala & LLM...</h2>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadCandidates() {
+      try {
+        const res = await fetch('/api/candidates');
+        const json = await res.json();
+        const container = document.getElementById('list');
+        container.innerHTML = '';
+        
+        json.data.forEach(c => {
+          const card = document.createElement('div');
+          card.className = 'glass-panel candidate-card';
+          
+          card.innerHTML = `
+            <div class="c-score-ring">${c.score}</div>
+            <div class="c-name">${c.name}</div>
+            <div class="c-meta">Experience: ${c.experience_years} years</div>
+            <div style="margin-bottom:1rem">
+              ${c.skills.map(s => `<span style="background:rgba(255,255,255,0.1);padding:4px 8px;border-radius:4px;font-size:0.8rem;margin-right:4px;">${s}</span>`).join('')}
+            </div>
+            <button class="btn" onclick="window.location.href='/chat?cid=${c.candidate_id}&name=${encodeURIComponent(c.name)}'">
+              Simulate Interview
+            </button>
+          `;
+          container.appendChild(card);
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Load on start
+    loadCandidates();
+  </script>
+</body>
+</html>
